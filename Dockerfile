@@ -1,4 +1,4 @@
-# Upstream 2.1.353, pinned by digest. To update: change this digest, then run scripts/test.sh
+# Upstream, pinned by digest. scripts/update.sh changes it and the Rex pins below; a weekly workflow runs that
 FROM ghcr.io/ganesh35/claude-in-container@sha256:6e8f3a14a099383c97cb489fac19a4ad3a56c199fbfbbb973f52576c8c668e53
 
 # The release URL names a commit, so it never moves. Version, commit and sha256 come from
@@ -17,6 +17,8 @@ RUN curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/rex.tar.gz \
     && chmod 755 /usr/local/bin/rex && rm /tmp/rex.tar.gz \
     && rex version | grep -Fx "rex ${REX_VERSION}" \
     && useradd --uid 99 --gid 100 --home-dir /data/.home --no-create-home --shell /bin/bash claude
+# Rex terminals start login shells, and Debian's /etc/profile replaces upstream's PATH, hiding the tools in /data
+RUN echo 'PATH=/data/.home/.local/bin:$PATH' > /etc/profile.d/claude-rex.sh && chmod 644 /etc/profile.d/claude-rex.sh
 COPY --chmod=755 entrypoint-wrapper.sh /usr/local/bin/entrypoint-wrapper.sh
 USER 1000:1000
 

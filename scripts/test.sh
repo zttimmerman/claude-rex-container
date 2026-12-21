@@ -11,7 +11,7 @@ extra=$(sed -n 's:.*<ExtraParams>\(.*\)</ExtraParams>.*:\1:p' "$(dirname "$0")/.
 [ -n "$extra" ] || { echo "no ExtraParams in the template" >&2; exit 1; }
 
 cleanup() {
-  for c in main key off end bad ro; do
+  for c in main key off end tools bad ro; do
     docker rm -f "$id-$c" >/dev/null 2>&1
     docker volume rm "$id-$c" >/dev/null 2>&1
   done
@@ -87,12 +87,27 @@ t_end() {
   check "container ends when tmux main ends, so Unraid restarts it" yes "$(yes until_ok 25 exited end)"
   check "rex stops cleanly then too" yes "$(yes logged end 'Rex server stopped')"
 }
+t_tools() {
+  volume tools
+  # An existing user's settings, and a tool like those upstream installs into /data at runtime
+  docker run --rm --platform linux/amd64 --user 99:100 -v "$id-tools:/data" --entrypoint sh "$img" -c 'mkdir -p ~/.claude ~/.local/bin && echo "{\"model\":\"opus\"}" >~/.claude/settings.json && printf "#!/bin/sh\necho tool-ok\n" >~/.local/bin/e2etool && chmod +x ~/.local/bin/e2etool'
+  start tools
+  until_ok 40 rex_up tools
+  in_c tools 'rex new t --json; rex run -s t --wait -- sh -c "e2etool >/data/run"; rex send -s t "e2etool >/data/typed; npm install -g cowsay@1.6.0 >/dev/null 2>&1; echo done >/data/npm"; rex send-key -s t enter' >/dev/null 2>&1
+  check "rex run finds tools installed in /data" yes "$(yes until_ok 10 in_c tools 'grep -x tool-ok /data/run')"
+  check "a rex shell finds tools installed in /data" yes "$(yes until_ok 10 in_c tools 'grep -x tool-ok /data/typed')"
+  until_ok 40 in_c tools 'test -f /data/npm'
+  docker stop -t 10 "$id-tools" >/dev/null; docker rm "$id-tools" >/dev/null; start tools
+  until_ok 40 rex_up tools
+  check "tools installed from a rex shell survive recreating the container" yes "$(yes in_c tools 'cowsay hi')"
+  check "claude hook is set up once, keeping the user's settings" "1 opus" "$(in_c tools 'grep -c "session-start --agent claude" ~/.claude/settings.json; node -p "require(\"/data/.home/.claude/settings.json\").model"' | xargs)"
+}
 t_bad() { volume bad; start bad -e CRC_REX_ENABLED=maybe; until_ok 20 exited bad; check "bad CRC_REX_ENABLED stops the container" 1 "$(docker inspect -f '{{.State.ExitCode}}' "$id-bad")"; }
 t_ro() { volume ro 0:0; start ro; until_ok 20 exited ro; check "unwritable /data stops with upstream's error" yes "$(yes logged ro 'is not writable by uid 99:100')"; }
 
-for t in main key off end bad ro; do "t_$t" >"$work/$t" 2>&1 & done
+for t in main key off end tools bad ro; do "t_$t" >"$work/$t" 2>&1 & done
 wait
 cat "$work"/*
 if grep -q '^FAIL' "$work"/*; then exit 1; fi
-[ "$(cat "$work"/* | grep -c '^PASS')" -ge 24 ] || { echo "some checks did not run"; exit 1; }
+[ "$(cat "$work"/* | grep -c '^PASS')" -ge 28 ] || { echo "some checks did not run"; exit 1; }
 echo "All tests passed"

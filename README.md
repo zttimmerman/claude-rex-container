@@ -22,8 +22,17 @@ published port. **Never forward a port to it on your router.**
     rex hosts add claude-rex <address>
     rex -S claude-rex ls
 
-Rex admits only the Tailscale account that owns the device. Sessions keep running when the Mac disconnects. A container
-restart brings back Rex's saved sessions, but the programs in them were stopped.
+In the Rex app, choose **Add Remote Host…** and enter the same address; `rex hosts` covers only the command line.
+
+Rex admits only the Tailscale account that owns the device. Sessions keep running when the Mac disconnects. After a
+container restart Rex reopens its sessions, and Claude resumes the same conversation in them. Other programs were
+stopped. Turn on **Autostart** in Unraid's Docker tab so the container returns after a reboot.
+
+## What persists
+
+Everything in `/data`: projects, logins, Claude's skills, plugins and settings (`/data/.home/.claude`), and tools
+installed with `npm install -g` or `uv tool install`. Anything elsewhere is lost when the container is recreated, and
+`apt` does not work, because the container has no root. System packages belong in the `Dockerfile`.
 
 The Remote Control session is separate: it stays in tmux `main`, which you can also open from a Rex pane.
 
@@ -49,5 +58,6 @@ The Remote Control session is separate: it stays in tmux `main`, which you can a
     scripts/test.sh
 
 Upstream is pinned by digest and Rex by commit and SHA-256, both in the `Dockerfile`. Claude Code comes with upstream, so
-bump the digest to update it. Pushes to `main` are built, tested and published to GHCR as `latest` and
+the digest decides its version. Every Monday a workflow moves both pins to the newest releases and publishes only if all
+tests pass; `scripts/update.sh` does the same by hand. Unraid then shows an update in the Docker tab. Pushes to `main` are built, tested and published to GHCR as `latest` and
 `upstream-<digest>-rex-<version>`.

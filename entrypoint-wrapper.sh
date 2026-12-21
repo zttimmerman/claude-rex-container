@@ -53,6 +53,9 @@ esac
 # start.sh reports an unwritable /data and exits, so leave that case to it
 [ -w /data ] || exec /usr/local/bin/start.sh
 mkdir -p "$HOME"
+# Rex's Claude hook lets it reopen Claude conversations after a restart. Safe to repeat, and keeps the user's settings
+timeout 30 "$rex" skill setup --agent claude </dev/null >/dev/null 2>&1 ||
+  echo "rex: could not set up the Claude hook, conversations will not reopen by themselves" >&2
 
 # Not exec: start.sh exits at once on a stop, the container would end with it, and Rex would be killed before it has
 # saved its sessions. So this shell stays, and exits only after both have
