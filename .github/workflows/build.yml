@@ -52,7 +52,7 @@ jobs:
 
   # Tests new pins. It runs code nobody has reviewed, so it can write nothing; the next job does that
   update:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
