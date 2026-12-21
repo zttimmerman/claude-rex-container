@@ -1,0 +1,47 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>claude-rex</Name>
+  <Repository>ghcr.io/zttimmerman/claude-rex-container:latest</Repository>
+  <Registry>https://github.com/zttimmerman/claude-rex-container/pkgs/container/claude-rex-container</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/zttimmerman/claude-rex-container/issues</Support>
+  <Project>https://github.com/zttimmerman/claude-rex-container</Project>
+  <Overview>Always-on Claude Code in tmux, reachable from phone or browser via Remote Control. Claude sees only the Data folder, which holds your projects and, in .home, its login, settings and runtime-installed tools.&#xD;
+&#xD;
+Before installing: create the Data folder owned by the user in Extra Parameters (default --user 99:100), e.g. mkdir -p DIR &amp;&amp; chown 99:100 DIR. If the folder already has files, use chown -R 99:100 DIR.&#xD;
+&#xD;
+Tools with a version set below install into the Data folder on first start. Several containers can share one Data folder: give each its own container name and Remote Control name, set Continue to false on all but one, and keep the tool versions identical across them.&#xD;
+&#xD;
+Routines (optional, off by default): set Routines to a crontab path such as /data/routines, with lines like 0 8 * * * routine &lt;prompt&gt;; replies land in DATA/routines-output. Clear the field to switch them off.&#xD;
+&#xD;
+First start: open the console (or: docker exec -it claude-rex tmux new -A -s main) and log in with your Claude subscription.&#xD;
+&#xD;
+Rex: open the Tailscale sign-in link from the container log once, then connect from Rex on a device signed in to the same Tailscale account. No port is published; never forward one on your router. Containers that share a Data folder need Rex server set to false on all but one.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <WebUI/>
+  <TemplateURL>https://raw.githubusercontent.com/zttimmerman/claude-rex-container/main/unraid-template.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/ganesh35/claude-in-container/main/unraid/icon.png</Icon>
+  <ExtraParams>--user 99:100 --hostname claude-rex --restart unless-stopped --cap-drop ALL --security-opt no-new-privileges</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <Requires/>
+  <Config Name="Data" Target="/data" Default="" Mode="rw" Description="The only host folder Claude sees: your projects, plus .home with login, settings and tools. Must be writable by the --user in Extra Parameters" Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="Remote Control name" Target="REMOTE_CONTROL_NAME" Default="" Mode="" Description="Session name shown in the Claude app; empty = container hostname" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Remote Control mode" Target="REMOTE_CONTROL_MODE" Default="session" Mode="" Description="session: one named session. server: start new sessions from the Claude app (the name becomes their prefix; Continue is ignored)" Type="Variable" Display="always" Required="false" Mask="false">session</Config>
+  <Config Name="Continue" Target="CONTINUE" Default="true" Mode="" Description="Resume the last conversation on start; false when another container shares this Data folder" Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="Routines" Target="ROUTINES" Default="" Mode="" Description="Optional: path to a crontab inside the container (e.g. /data/routines) for scheduled headless Claude runs; empty = off" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Anthropic API key" Target="ANTHROPIC_API_KEY" Default="" Mode="" Description="Optional; use instead of the subscription login. Disables Remote Control (subscription-only)" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="gh version" Target="GH_VERSION" Default="2.101.0" Mode="" Description="GitHub CLI version installed on start; empty = not installed" Type="Variable" Display="advanced" Required="false" Mask="false">2.101.0</Config>
+  <Config Name="yq version" Target="YQ_VERSION" Default="4.53.6" Mode="" Description="yq version installed on start; empty = not installed" Type="Variable" Display="advanced" Required="false" Mask="false">4.53.6</Config>
+  <Config Name="jq version" Target="JQ_VERSION" Default="1.8.2" Mode="" Description="jq version installed on start; empty = not installed" Type="Variable" Display="advanced" Required="false" Mask="false">1.8.2</Config>
+  <Config Name="Terraform version" Target="TERRAFORM_VERSION" Default="1.16.4" Mode="" Description="Terraform version installed on start; empty = not installed" Type="Variable" Display="advanced" Required="false" Mask="false">1.16.4</Config>
+  <Config Name="AWS CLI version" Target="AWSCLI_VERSION" Default="2.37.4" Mode="" Description="AWS CLI v2 version installed on start; empty = not installed" Type="Variable" Display="advanced" Required="false" Mask="false">2.37.4</Config>
+  <Config Name="npm tools" Target="NPM_TOOLS" Default="pnpm@12.6.0 @usebruno/cli@4.2.0" Mode="" Description="Space-separated name@version list installed on start" Type="Variable" Display="advanced" Required="false" Mask="false">pnpm@12.6.0 @usebruno/cli@4.2.0</Config>
+  <Config Name="uv tools" Target="UV_TOOLS" Default="" Mode="" Description="Space-separated name==version list of Python CLIs installed on start" Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Rex server" Target="CRC_REX_ENABLED" Default="true" Mode="" Description="Run a Rex server on your tailnet. Set false on all but one container sharing this Data folder" Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="Rex Tailscale name" Target="CRC_TS_HOSTNAME" Default="" Mode="" Description="Device name on your tailnet; empty = container hostname" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Tailscale auth key" Target="CRC_TS_AUTHKEY" Default="" Mode="" Description="Optional: enroll without the sign-in link. Use a one-time key and clear this field after the first start" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+</Container>
