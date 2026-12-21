@@ -11,7 +11,7 @@ extra=$(sed -n 's:.*<ExtraParams>\(.*\)</ExtraParams>.*:\1:p' "$(dirname "$0")/.
 [ -n "$extra" ] || { echo "no ExtraParams in the template" >&2; exit 1; }
 
 cleanup() {
-  for c in main key off bad ro; do
+  for c in main key off end bad ro; do
     docker rm -f "$id-$c" >/dev/null 2>&1
     docker volume rm "$id-$c" >/dev/null 2>&1
   done
@@ -56,6 +56,7 @@ t_main() {
   before=$(in_c main 'cat ~/.local/state/rex/host-id; sha256sum ~/.local/state/rex/tsnet/node/tailscaled.state')
   docker stop -t 10 "$id-main" >/dev/null
   check "clean stop" 0 "$(docker inspect -f '{{.State.ExitCode}}' "$id-main")"
+  check "rex saves and stops before the container does" yes "$(yes logged main 'Rex server stopped')"
   docker rm "$id-main" >/dev/null; start main
   until_ok 40 rex_up main
   after=$(in_c main 'cat ~/.local/state/rex/host-id')
@@ -78,12 +79,20 @@ t_off() {
   check "disabled: claude still starts" yes "$(yes until_ok 40 in_c off 'pgrep -f "claude.* --remote-control"')"
   check "disabled: no rex process" no "$(yes in_c off 'pgrep -x rex')"
 }
+t_end() {
+  volume end; start end
+  until_ok 40 rex_up end
+  until_ok 40 in_c end 'tmux has-session -t =main'
+  in_c end 'tmux kill-server'
+  check "container ends when tmux main ends, so Unraid restarts it" yes "$(yes until_ok 25 exited end)"
+  check "rex stops cleanly then too" yes "$(yes logged end 'Rex server stopped')"
+}
 t_bad() { volume bad; start bad -e CRC_REX_ENABLED=maybe; until_ok 20 exited bad; check "bad CRC_REX_ENABLED stops the container" 1 "$(docker inspect -f '{{.State.ExitCode}}' "$id-bad")"; }
 t_ro() { volume ro 0:0; start ro; until_ok 20 exited ro; check "unwritable /data stops with upstream's error" yes "$(yes logged ro 'is not writable by uid 99:100')"; }
 
-for t in main key off bad ro; do "t_$t" >"$work/$t" 2>&1 & done
+for t in main key off end bad ro; do "t_$t" >"$work/$t" 2>&1 & done
 wait
 cat "$work"/*
 if grep -q '^FAIL' "$work"/*; then exit 1; fi
-[ "$(cat "$work"/* | grep -c '^PASS')" -ge 21 ] || { echo "some checks did not run"; exit 1; }
+[ "$(cat "$work"/* | grep -c '^PASS')" -ge 24 ] || { echo "some checks did not run"; exit 1; }
 echo "All tests passed"

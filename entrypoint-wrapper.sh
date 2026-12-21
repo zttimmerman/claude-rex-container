@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts a Rex server on the tailnet, then hands over to upstream's start.sh.
+# Runs a Rex server on the tailnet next to upstream's start.sh.
 # Rex problems never stop Claude: the server is restarted in the background and errors go to the container log.
 set -eu
 # Absolute path: /data/.home/.local/bin comes first on PATH and is writable from inside the container
@@ -39,19 +39,39 @@ supervise() {
 }
 
 case $enabled in
-  true)
-    # start.sh reports an unwritable /data and exits, so leave that case to it
-    if [ -w /data ]; then
-      mkdir -p "$HOME"
-      supervise &
-      echo "rex: starting on the tailnet as '$host'"
-    fi
+  true) ;;
+  false)
+    echo "rex: disabled"
+    exec /usr/local/bin/start.sh
     ;;
-  false) echo "rex: disabled" ;;
   *)
     echo "CRC_REX_ENABLED must be true or false, got '$enabled'" >&2
     exit 1
     ;;
 esac
 
-exec /usr/local/bin/start.sh
+# start.sh reports an unwritable /data and exits, so leave that case to it
+[ -w /data ] || exec /usr/local/bin/start.sh
+mkdir -p "$HOME"
+
+# Not exec: start.sh exits at once on a stop, the container would end with it, and Rex would be killed before it has
+# saved its sessions. So this shell stays, and exits only after both have
+stopping=0
+trap 'stopping=1' TERM INT
+echo "rex: starting on the tailnet as '$host'"
+supervise &
+rex_pid=$!
+/usr/local/bin/start.sh &
+main_pid=$!
+
+# A signal interrupts wait while the process may still be running, so wait again until it is gone
+rc=0
+while :; do
+  rc=0
+  wait "$main_pid" || rc=$?
+  kill -0 "$main_pid" 2>/dev/null || break
+done
+# On a stop, tini -g has signalled Rex already. If start.sh ended by itself, stop the rest of the process group here
+if [ "$stopping" = 1 ]; then rc=0; else kill -TERM 0; fi
+while kill -0 "$rex_pid" 2>/dev/null; do wait "$rex_pid" || true; done
+exit "$rc"
