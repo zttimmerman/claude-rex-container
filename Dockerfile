@@ -11,7 +11,7 @@ ARG REX_COMMIT=fd6318a2a8b1aeb29f554dc25d55aaaa8febbdb0
 ARG REX_SHA256=5edbd023e837b88cc376b547ac0c8408091930ba61cb941e5b429da1e22a19ac
 
 # Upstream's scheduler for routines, newer for the same reason. The sha256 is the GitHub release asset's digest
-ARG SUPERCRONIC_VERSION=0.2.51
+ARG SUPERCRONIC_VERSION=0.2.52
 ARG SUPERCRONIC_SHA256=e618162b8c48b42027460defcfebf68349011c99c65e263a9965623a035be48f
 
 USER 0:0
