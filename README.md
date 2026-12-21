@@ -57,7 +57,16 @@ The Remote Control session is separate: it stays in tmux `main`, which you can a
     docker buildx build --platform linux/amd64 --load -t claude-rex-container:test .
     scripts/test.sh
 
-Upstream is pinned by digest and Rex by commit and SHA-256, both in the `Dockerfile`. Claude Code comes with upstream, so
-the digest decides its version. Every Monday a workflow moves both pins to the newest releases and publishes only if all
-tests pass; `scripts/update.sh` does the same by hand. Unraid then shows an update in the Docker tab. Pushes to `main` are built, tested and published to GHCR as `latest` and
-`upstream-<digest>-rex-<version>`.
+The `Dockerfile` pins upstream and Node by digest, and Rex and supercronic by SHA-256. Claude Code comes with upstream, so
+that digest decides its version. Node, npm, supercronic and Debian's packages are updated on top of upstream, because it
+picks up security fixes late.
+
+Every Monday a workflow does two things:
+
+- It rebuilds `main` as it is, which adds only Debian's latest fixes, and publishes that if all tests pass.
+- It looks for new releases of the pinned parts, tests them, and opens a pull request. **Nothing new from upstream, Rex, Node or
+  supercronic is published until that is merged.** The tests show that it works, not that it is safe, so read upstream's changes
+  first. `scripts/update.sh` changes the pins by hand.
+
+Pushes to `main` are built, tested and published to GHCR as `latest` and `upstream-<digest>-rex-<version>`. Unraid then
+shows an update in the Docker tab.

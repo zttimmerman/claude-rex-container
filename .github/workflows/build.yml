@@ -5,42 +5,32 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: '17 6 * * 1' # Mondays: update, test, and publish only if everything passes
+    - cron: '17 6 * * 1' # Mondays: republish main with Debian's fixes, and propose new pins
 concurrency:
   group: build-${{ github.ref }}
 permissions:
   contents: read
 jobs:
+  # Builds the commit as it is, so only reviewed pins are ever published
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write # commits the updated pins
+      contents: read
       packages: write
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/claude-rex-container
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - name: Update the pins
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: scripts/update.sh
       - name: Build
         run: docker buildx build --platform linux/amd64 --load -t claude-rex-container:test .
       - name: Lint
-        run: |
-          docker run --rm -v "$PWD:/src:ro" -w /src --entrypoint shellcheck claude-rex-container:test entrypoint-wrapper.sh scripts/test.sh scripts/update.sh
+        run: scripts/lint.sh
       - name: Test
         run: scripts/test.sh
-      # Only reached when the tests passed. This push starts no second run: GITHUB_TOKEN pushes never do
-      - name: Commit the updated pins
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: |
-          git diff --quiet -- Dockerfile && exit 0
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Update upstream and Rex pins' -- Dockerfile
-          git push
       - name: Log in to GHCR
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -52,10 +42,63 @@ jobs:
       - name: Push
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
-          base=$(sed -n 's/^FROM .*@sha256:\([0-9a-f]\{12\}\).*/\1/p' Dockerfile)
+          base=$(sed -n 's/^FROM .*claude-in-container@sha256:\([0-9a-f]\{12\}\).*/\1/p' Dockerfile)
           rex=$(sed -n 's/^ARG REX_VERSION=//p' Dockerfile)
           test -n "$base" && test -n "$rex"
           for tag in "upstream-$base-rex-$rex" latest; do
             docker tag claude-rex-container:test "$IMAGE:$tag"
             docker push "$IMAGE:$tag"
           done
+
+  # Tests new pins. It runs code nobody has reviewed, so it can write nothing; the next job does that
+  update:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      dockerfile: ${{ steps.pins.outputs.dockerfile }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Update the pins
+        id: pins
+        env:
+          GH_TOKEN: ${{ github.token }} # only for GitHub's API rate limit
+        run: |
+          scripts/update.sh
+          git diff --quiet -- Dockerfile || echo "dockerfile=$(base64 -w0 Dockerfile)" >>"$GITHUB_OUTPUT"
+      - name: Build, lint and test
+        if: steps.pins.outputs.dockerfile != ''
+        run: |
+          docker buildx build --platform linux/amd64 --load -t claude-rex-container:test .
+          scripts/lint.sh
+          scripts/test.sh
+
+  propose:
+    needs: update
+    if: needs.update.outputs.dockerfile != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Open or refresh the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCKERFILE: ${{ needs.update.outputs.dockerfile }}
+        run: |
+          base64 -d <<<"$DOCKERFILE" >Dockerfile
+          git diff --quiet -- Dockerfile && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c update-pins
+          git commit -m 'Update pins' -- Dockerfile
+          git push --force origin update-pins
+          [ "$(gh pr list --head update-pins --state open --json number --jq length)" = 0 ] || exit 0
+          gh pr create --base main --head update-pins --title 'Update pins' --body "Built and passed all tests in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID. Merging publishes it.
+
+          The tests don't check that it is safe. If the claude-in-container digest changed, read its changes first: https://github.com/ganesh35/claude-in-container/commits/main"
