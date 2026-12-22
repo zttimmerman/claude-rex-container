@@ -38,18 +38,26 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      # Pushes the very image that was tested
+      # Docker's manifest format, not OCI: GHCR serves OCI only to clients that accept it, and Unraid's update check
+      # (in some versions) does not, so it shows "not available". The build cache gives the same layers as the tested
+      # image, and the check below fails the job if they differ
       - name: Push
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           base=$(sed -n 's/^FROM .*claude-in-container@sha256:\([0-9a-f]\{12\}\).*/\1/p' Dockerfile)
           rex=$(sed -n 's/^ARG REX_VERSION=//p' Dockerfile)
           test -n "$base" && test -n "$rex"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --output type=image,push=true,oci-mediatypes=false \
+            -t "$IMAGE:upstream-$base-rex-$rex" -t "$IMAGE:latest" .
+          tested=$(docker image inspect claude-rex-container:test --format '{{json .RootFS.Layers}}' | jq -c .)
           for tag in "upstream-$base-rex-$rex" latest; do
-            docker tag claude-rex-container:test "$IMAGE:$tag"
-            docker push "$IMAGE:$tag"
+            pushed=$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Image.RootFS.DiffIDs}}' | jq -c .)
+            type=$(docker buildx imagetools inspect "$IMAGE:$tag" --raw | jq -r .mediaType)
+            echo "$tag: $type"
+            [ "$pushed" = "$tested" ] || { echo "$tag: pushed layers differ from the tested image" >&2; exit 1; }
+            [ "$type" = application/vnd.docker.distribution.manifest.v2+json ] || { echo "$tag: not in Docker format" >&2; exit 1; }
           done
-
   # Tests new pins. It runs code nobody has reviewed, so it can write nothing; the next job does that
   update:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
