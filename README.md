@@ -31,7 +31,8 @@ stopped. Turn on **Autostart** in Unraid's Docker tab so the container returns a
 ## What persists
 
 Everything in `/data`: projects, logins, Claude's skills, plugins and settings (`/data/.home/.claude`), and tools
-installed with `npm install -g` or `uv tool install`. Anything elsewhere is lost when the container is recreated, and
+installed with `npm install -g` or `uv tool install`. Put commands of your own in `/data/.home/bin`: it comes first on PATH,
+and upstream reinstalls the tools in `/data/.home/.local/bin` when their versions change. Anything elsewhere is lost when the container is recreated, and
 `apt` does not work, because the container has no root. System packages belong in the `Dockerfile`.
 
 The Remote Control session is separate: it stays in tmux `main`, which you can also open from a Rex pane.

@@ -90,12 +90,13 @@ t_end() {
 t_tools() {
   volume tools
   # An existing user's settings, and a tool like those upstream installs into /data at runtime
-  docker run --rm --platform linux/amd64 --user 99:100 -v "$id-tools:/data" --entrypoint sh "$img" -c 'mkdir -p ~/.claude ~/.local/bin && echo "{\"model\":\"opus\"}" >~/.claude/settings.json && printf "#!/bin/sh\necho tool-ok\n" >~/.local/bin/e2etool && chmod +x ~/.local/bin/e2etool'
+  docker run --rm --platform linux/amd64 --user 99:100 -v "$id-tools:/data" --entrypoint sh "$img" -c 'mkdir -p ~/.claude ~/.local/bin && echo "{\"model\":\"opus\"}" >~/.claude/settings.json && printf "#!/bin/sh\necho tool-ok\n" >~/.local/bin/e2etool && chmod +x ~/.local/bin/e2etool && mkdir ~/bin && printf "#!/bin/sh\necho mine\n" >~/bin/e2etool && chmod +x ~/bin/e2etool'
   start tools
   until_ok 40 rex_up tools
   in_c tools 'rex new t --json; rex run -s t --wait -- sh -c "e2etool >/data/run"; rex send -s t "e2etool >/data/typed; npm install -g cowsay@1.6.0 >/dev/null 2>&1; echo done >/data/npm"; rex send-key -s t enter' >/dev/null 2>&1
-  check "rex run finds tools installed in /data" yes "$(yes until_ok 10 in_c tools 'grep -x tool-ok /data/run')"
-  check "a rex shell finds tools installed in /data" yes "$(yes until_ok 10 in_c tools 'grep -x tool-ok /data/typed')"
+  check "rex run finds ~/bin before the tools in /data" yes "$(yes until_ok 10 in_c tools 'grep -x mine /data/run')"
+  check "a rex shell finds ~/bin before the tools in /data" yes "$(yes until_ok 10 in_c tools 'grep -x mine /data/typed')"
+  check "claude in tmux main finds ~/bin first" yes "$(yes until_ok 30 in_c tools 'p=$(pgrep -o -f "bin/claude --remote-control") && tr "\\0" "\\n" </proc/$p/environ | grep -x "PATH=/data/.home/bin:.*"')"
   until_ok 40 in_c tools 'test -f /data/npm'
   docker stop -t 10 "$id-tools" >/dev/null; docker rm "$id-tools" >/dev/null; start tools
   until_ok 40 rex_up tools
@@ -109,5 +110,5 @@ for t in main key off end tools bad ro; do "t_$t" >"$work/$t" 2>&1 & done
 wait
 cat "$work"/*
 if grep -q '^FAIL' "$work"/*; then exit 1; fi
-[ "$(cat "$work"/* | grep -c '^PASS')" -ge 28 ] || { echo "some checks did not run"; exit 1; }
+[ "$(cat "$work"/* | grep -c '^PASS')" -ge 29 ] || { echo "some checks did not run"; exit 1; }
 echo "All tests passed"

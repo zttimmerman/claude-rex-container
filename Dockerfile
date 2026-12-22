@@ -38,8 +38,10 @@ RUN curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/rex.tar.gz \
     && chmod 755 /usr/local/bin/rex && rm /tmp/rex.tar.gz \
     && rex version | grep -Fx "rex ${REX_VERSION}" \
     && useradd --uid 99 --gid 100 --home-dir /data/.home --no-create-home --shell /bin/bash claude
-# Rex terminals start login shells, and Debian's /etc/profile replaces upstream's PATH, hiding the tools in /data
-RUN echo 'PATH=/data/.home/.local/bin:$PATH' > /etc/profile.d/claude-rex.sh && chmod 644 /etc/profile.d/claude-rex.sh
+# ~/bin comes first, for your own commands: upstream reinstalls the tools in ~/.local/bin at start and would overwrite them.
+# Rex terminals start login shells, and Debian's /etc/profile replaces the image's PATH, so set it there too
+ENV PATH=/data/.home/bin:$PATH
+RUN echo 'PATH=/data/.home/bin:/data/.home/.local/bin:$PATH' > /etc/profile.d/claude-rex.sh && chmod 644 /etc/profile.d/claude-rex.sh
 COPY --chmod=755 entrypoint-wrapper.sh /usr/local/bin/entrypoint-wrapper.sh
 USER 1000:1000
 
