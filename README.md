@@ -35,6 +35,11 @@ installed with `npm install -g` or `uv tool install`. Put commands of your own i
 and upstream reinstalls the tools in `/data/.home/.local/bin` when their versions change. Anything elsewhere is lost when the container is recreated, and
 `apt` does not work, because the container has no root. System packages belong in the `Dockerfile`.
 
+## Showing files
+
+`peek FILE` shows a file in a Rex pane to the right of the one it runs in, without taking focus: Markdown rendered with
+glow, anything else in `less`. `q` closes it. From Claude's prompt, type `! peek docs/spec.md`.
+
 The Remote Control session is separate: it stays in tmux `main`, which you can also open from a Rex pane.
 
 ## Settings added to upstream's
@@ -58,7 +63,7 @@ The Remote Control session is separate: it stays in tmux `main`, which you can a
     docker buildx build --platform linux/amd64 --load -t claude-rex-container:test .
     scripts/test.sh
 
-The `Dockerfile` pins upstream and Node by digest, and Rex and supercronic by SHA-256. Claude Code comes with upstream, so
+The `Dockerfile` pins upstream and Node by digest, and Rex, supercronic and glow by SHA-256. Claude Code comes with upstream, so
 that digest decides its version. Node, npm, supercronic and Debian's packages are updated on top of upstream, because it
 picks up security fixes late.
 

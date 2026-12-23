@@ -4,5 +4,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 docker run --rm --platform linux/amd64 --network none -v "$PWD/scripts:/src/scripts:ro" \
-  -v "$PWD/entrypoint-wrapper.sh:/src/entrypoint-wrapper.sh:ro" -w /src --entrypoint shellcheck \
-  "${1:-claude-rex-container:test}" entrypoint-wrapper.sh scripts/lint.sh scripts/test.sh scripts/update.sh
+  -v "$PWD/entrypoint-wrapper.sh:/src/entrypoint-wrapper.sh:ro" -v "$PWD/peek:/src/peek:ro" -w /src --entrypoint shellcheck \
+  "${1:-claude-rex-container:test}" entrypoint-wrapper.sh peek scripts/lint.sh scripts/test.sh scripts/update.sh

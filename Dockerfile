@@ -9,6 +9,9 @@ FROM ghcr.io/ganesh35/claude-in-container@sha256:6e8f3a14a099383c97cb489fac19a4a
 ARG REX_VERSION=1.0.1
 ARG REX_COMMIT=fd6318a2a8b1aeb29f554dc25d55aaaa8febbdb0
 ARG REX_SHA256=5edbd023e837b88cc376b547ac0c8408091930ba61cb941e5b429da1e22a19ac
+# Renders Markdown for peek. The sha256 is the GitHub release asset's digest
+ARG GLOW_VERSION=3.1.0
+ARG GLOW_SHA256=cd7d25a9dda31e658b543b22628838f84fb4752d531ddbef882c3ef8133096d7
 
 # Upstream's scheduler for routines, newer for the same reason. The sha256 is the GitHub release asset's digest
 ARG SUPERCRONIC_VERSION=0.2.52
@@ -37,12 +40,19 @@ RUN curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/rex.tar.gz \
     && tar -xzf /tmp/rex.tar.gz -C /usr/local/bin --no-same-owner rex \
     && chmod 755 /usr/local/bin/rex && rm /tmp/rex.tar.gz \
     && rex version | grep -Fx "rex ${REX_VERSION}" \
+    && curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/glow.tar.gz \
+      "https://github.com/charmbracelet/glow/releases/download/v${GLOW_VERSION}/glow_${GLOW_VERSION}_Linux_x86_64.tar.gz" \
+    && echo "${GLOW_SHA256}  /tmp/glow.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/glow.tar.gz -C /usr/local/bin --no-same-owner --strip-components 1 "glow_${GLOW_VERSION}_Linux_x86_64/glow" \
+    && chmod 755 /usr/local/bin/glow && rm /tmp/glow.tar.gz \
+    && glow --version | grep -F "glow version ${GLOW_VERSION} " \
     && useradd --uid 99 --gid 100 --home-dir /data/.home --no-create-home --shell /bin/bash claude
 # ~/bin comes first, for your own commands: upstream reinstalls the tools in ~/.local/bin at start and would overwrite them.
 # Rex terminals start login shells, and Debian's /etc/profile replaces the image's PATH, so set it there too
 ENV PATH=/data/.home/bin:$PATH
 RUN echo 'PATH=/data/.home/bin:/data/.home/.local/bin:$PATH' > /etc/profile.d/claude-rex.sh && chmod 644 /etc/profile.d/claude-rex.sh
 COPY --chmod=755 entrypoint-wrapper.sh /usr/local/bin/entrypoint-wrapper.sh
+COPY --chmod=755 peek /usr/local/bin/peek
 USER 1000:1000
 
 LABEL org.opencontainers.image.source="https://github.com/zttimmerman/claude-rex-container" \

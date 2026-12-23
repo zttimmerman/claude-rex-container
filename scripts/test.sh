@@ -11,7 +11,7 @@ extra=$(sed -n 's:.*<ExtraParams>\(.*\)</ExtraParams>.*:\1:p' "$(dirname "$0")/.
 [ -n "$extra" ] || { echo "no ExtraParams in the template" >&2; exit 1; }
 
 cleanup() {
-  for c in main key off end tools bad ro; do
+  for c in main key off end tools peek bad ro; do
     docker rm -f "$id-$c" >/dev/null 2>&1
     docker volume rm "$id-$c" >/dev/null 2>&1
   done
@@ -103,12 +103,20 @@ t_tools() {
   check "tools installed from a rex shell survive recreating the container" yes "$(yes in_c tools 'cowsay hi')"
   check "claude hook is set up once, keeping the user's settings" "1 opus" "$(in_c tools 'grep -c "session-start --agent claude" ~/.claude/settings.json; node -p "require(\"/data/.home/.claude/settings.json\").model"' | xargs)"
 }
+t_peek() {
+  volume peek; start peek
+  until_ok 40 rex_up peek
+  check "glow and peek belong to root" "root root" "$(in_c peek 'stat -c %U /usr/local/bin/glow /usr/local/bin/peek' | xargs)"
+  in_c peek 'printf "# Peek heading\n\nSome *text*.\n" >/data/doc.md; rex new p --json; rex run -s p --keep-open -- sh -c "cd /data && peek doc.md"' >/dev/null 2>&1
+  check "peek shows a file in a pane beside it" yes "$(yes until_ok 15 in_c peek 'rex block ls -s p | grep -F doc.md')"
+  check "peek renders Markdown" yes "$(yes until_ok 15 in_c peek 'b=$(rex block ls -s p --json | grep -o "block:[0-9a-f-]*" | sort -u | tail -n +1); for x in $b; do rex block capture -s p -b $x; done | grep -E "^ *Peek heading" | grep -v "#"')"
+}
 t_bad() { volume bad; start bad -e CRC_REX_ENABLED=maybe; until_ok 20 exited bad; check "bad CRC_REX_ENABLED stops the container" 1 "$(docker inspect -f '{{.State.ExitCode}}' "$id-bad")"; }
 t_ro() { volume ro 0:0; start ro; until_ok 20 exited ro; check "unwritable /data stops with upstream's error" yes "$(yes logged ro 'is not writable by uid 99:100')"; }
 
-for t in main key off end tools bad ro; do "t_$t" >"$work/$t" 2>&1 & done
+for t in main key off end tools peek bad ro; do "t_$t" >"$work/$t" 2>&1 & done
 wait
 cat "$work"/*
 if grep -q '^FAIL' "$work"/*; then exit 1; fi
-[ "$(cat "$work"/* | grep -c '^PASS')" -ge 29 ] || { echo "some checks did not run"; exit 1; }
+[ "$(cat "$work"/* | grep -c '^PASS')" -ge 32 ] || { echo "some checks did not run"; exit 1; }
 echo "All tests passed"

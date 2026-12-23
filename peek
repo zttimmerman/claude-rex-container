@@ -1,0 +1,14 @@
+#!/bin/sh
+# peek FILE: shows FILE in a Rex pane to the right of the pane it runs in, without taking focus.
+# Markdown is rendered with glow, anything else opens in less. q closes the pane.
+set -eu
+[ $# -eq 1 ] || { echo "usage: peek FILE" >&2; exit 2; }
+[ -n "${REX_BLOCK:-}" ] || { echo "peek: not running in a Rex pane" >&2; exit 1; }
+f=$(realpath -e -- "$1" 2>/dev/null) || { echo "peek: no such file: $1" >&2; exit 1; }
+if [ ! -f "$f" ] || [ ! -r "$f" ]; then echo "peek: not a readable file: $1" >&2; exit 1; fi
+case $f in
+  *.md | *.MD | *.markdown) set -- /usr/local/bin/glow --pager -- "$f" ;;
+  *) set -- less -R -- "$f" ;;
+esac
+/usr/local/bin/rex split -b "$REX_BLOCK" --focus=false --label "${f##*/}" -- "$@" >/dev/null
+echo "peek: showing ${f##*/} in the pane to the right"
