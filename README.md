@@ -38,7 +38,7 @@ and upstream reinstalls the tools in `/data/.home/.local/bin` when their version
 ## Showing files
 
 `peek FILE` shows a file in a Rex pane to the right of the one it runs in, without taking focus: Markdown rendered with
-glow, anything else in `less`. `q` closes it. From Claude's prompt, type `! peek docs/spec.md`.
+glow, filling the pane and rewrapping when it resizes, anything else in `less`. `q` closes it. From Claude's prompt, type `! peek docs/spec.md`.
 
 The Remote Control session is separate: it stays in tmux `main`, which you can also open from a Rex pane.
 

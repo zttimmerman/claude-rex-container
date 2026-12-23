@@ -1,0 +1,7 @@
+# glow settings for peek: fill the pane at any width, and scroll with the mouse
+style: "auto"
+mouse: true
+pager: false
+width: 0
+all: false
+loadRemoteImages: false

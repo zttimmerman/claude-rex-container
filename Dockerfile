@@ -53,6 +53,7 @@ ENV PATH=/data/.home/bin:$PATH
 RUN echo 'PATH=/data/.home/bin:/data/.home/.local/bin:$PATH' > /etc/profile.d/claude-rex.sh && chmod 644 /etc/profile.d/claude-rex.sh
 COPY --chmod=755 entrypoint-wrapper.sh /usr/local/bin/entrypoint-wrapper.sh
 COPY --chmod=755 peek /usr/local/bin/peek
+COPY --chmod=644 peek-glow.yml /usr/local/share/peek/glow.yml
 USER 1000:1000
 
 LABEL org.opencontainers.image.source="https://github.com/zttimmerman/claude-rex-container" \
