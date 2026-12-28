@@ -2,7 +2,7 @@
 # Node and npm with current security fixes, which upstream picks up late
 FROM docker.io/library/node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS node
 
-FROM ghcr.io/ganesh35/claude-in-container@sha256:6e8f3a14a099383c97cb489fac19a4ad3a56c199fbfbbb973f52576c8c668e53
+FROM ghcr.io/ganesh35/claude-in-container@sha256:506a7c3ea7186de32a241ad5919a3c795dafd7a3bffa0326e7c8f3266821d47a
 
 # The release URL names a commit, so it never moves. Version, commit and sha256 come from
 # https://blob.superlogical.com/api/releases/rex/stable and must be updated together
